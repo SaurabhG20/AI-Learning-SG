@@ -1,0 +1,45 @@
+1. https://ai.studybydoing.in/
+2. https://academy.genai.works/
+3. https://devopsnetwork.in/
+4. https://interview.devopscommunity.in/
+5. https://aiengineeringfromscratch.com/
+6. https://devopsschool.org/
+7. https://aiengineeringfromscratch.com/
+7.1 https://learnaiengineering.dev/
+
+8. https://www.thestudyroomdsa.com/ai-engineering/agentic-ai
+9. https://aiagent.org/
+10. https://devopsvn.tech/
+11. https://www.aiinpublic.com/
+12. https://ai-mastery-docs.netlify.app/
+
+12.1 https://agentic-ai-from-scratch.vercel.app/
+
+12.2 https://aitools.flocci.in/category/ai-chat-assistants
+
+12.3 https://freellmarena.com/free-ai
+
+12.4 https://drive.google.com/drive/folders/1yBBHlTHhUS9899gKC3nnK5kPF8Jquj6h  # AI with Anju Drive
+
+13.https://aiagent.org/bootcamp/#home , https://aiagent.org/tutorials/
+
+14. https://www.aiinpublic.com/p/15-agentic-ai-concepts-everyone-needs
+15. https://aiagent.org/bootcamp/python/environment-and-tooling
+
+16. https://pydevtools.com/handbook/explanation/modern-python-project-setup-guide-for-ai-assistants/
+
+https://pydevtools.com/handbook/tutorial/set-up-a-complete-python-project/
+
+https://www.albertsikkema.com/python/development/best-practices/2025/10/31/modern-python-project-setup.html
+
+https://drive.google.com/file/d/1QJdcLdn0H2IXm0niKEo-SZd4gKt18gg2/view  # CyberSecuirytGuide
+https://aws.amazon.com/training/learn-about/security/
+
+https://www.youtube.com/watch?v=i4OXHjGNPrE  # 
+CSA’s CCSK v5: The Essential Cloud Security Training & Certificate
+
+https://aashishpahwa.com/bio/guides/seven-ai-skills-before-2027?
+
+https://cloudsecurityalliance.org/artifacts/security-guidance-v5
+https://cloudsecurityalliance.org/research/cloud-controls-matrix  # Cloud Controls Matrix (CCM)
+https://cloudsecurityalliance.org/artifacts/ccsk-v5-prep-kit

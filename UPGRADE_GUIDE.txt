@@ -1,0 +1,155 @@
+======================================================================
+  FREE LLM MODEL TESTER — UPGRADE GUIDE FOR FUTURE CYCLES
+  For: list_models_v5.py (internally labeled v6)
+  Written: Nov 20, 2026
+======================================================================
+
+PURPOSE OF THIS FILE
+----------------------------------------------------------------------
+This is a maintenance playbook, not a changelog. Read this BEFORE you
+next ask Claude (or anyone) to "update list_models.py for the latest
+models." It captures the hard-won lessons from building this script so
+the same mistakes aren't repeated and the next upgrade goes faster.
+
+
+1. THE CORE ARCHITECTURE (don't break this)
+----------------------------------------------------------------------
+Every provider follows this pattern:
+  fetch_<provider>()  -> gets the model catalog (dynamic where possible)
+  test_<provider>()   -> makes ONE real 1-token API call per model,
+                         returns a raw status string
+  run_<provider>()    -> loops models, converts raw status -> final
+                         status (FREE / PAID / UNKNOWN / NOT_FOUND),
+                         prints progress, returns a results list
+
+RULE: The live test call is the ONLY source of truth for FREE vs PAID.
+The *_MODEL_META dicts are reference annotations ONLY (rate limits,
+capabilities, notes) — never let metadata override a live test result.
+If a new model isn't in the META dict, it still gets tested and still
+gets a correct verdict (falls back to generic "—" limits/caps).
+
+Providers with a real /models discovery endpoint (Groq, Google,
+OpenRouter) auto-detect new/removed models every run — you don't need
+to update anything for those EXCEPT the reference metadata (limits,
+notes) if you want better display info.
+
+Providers WITHOUT a /models endpoint (Agnes AI, Z.AI) use a hardcoded
+dict as their "catalog" — new models from these providers will NEVER
+appear until you manually add them to the META dict. This is the #1
+thing to check each upgrade cycle: visit each provider's docs page and
+look for new model names.
+
+
+2. THE #1 BUG CLASS: AMBIGUOUS HTTP 429
+----------------------------------------------------------------------
+Nearly every provider returns HTTP 429 for BOTH of these completely
+different situations:
+  (a) Genuine short-term rate limiting (you really can retry in a bit)
+  (b) The model is NOT on your plan / has zero free-tier quota at all
+      (retrying forever will never succeed — it's actually PAID)
+
+If you only check the status code, (b) gets misreported as "FREE (rate
+limited)" — which is wrong and misleading. You MUST inspect the JSON
+error body to tell them apart. This bit us twice already:
+
+  Z.AI:   429 body has {"error":{"code":"1113", ...}} for insufficient
+          balance. Code 1113 (and 1309, 1311, 1314-1321) = NOT free.
+          Anything else on a 429 = genuine rate limit = still free.
+          Source: docs.z.ai/api-reference/api-code
+
+  Google: 429 body's "message" field contains a plain-text quota name.
+          If the message contains BOTH "free_tier" AND "limit: 0" —
+          that model has ZERO free-tier quota = NOT free, no matter
+          how much you retry. Otherwise (nonzero limit, or a generic
+          "Resource has been exhausted" message) = genuine rate limit.
+          Source: ai.google.dev/gemini-api/docs/generate-content/api-errors
+                  + community reports on discuss.ai.google.dev
+
+WHEN ADDING A NEW PROVIDER: don't assume 429 = rate-limited = free.
+Find that provider's docs page for error codes / error response
+format FIRST, search for terms like "insufficient balance", "quota
+exceeded", "not entitled", "limit: 0" before writing test_<provider>().
+A 5-minute docs search here saves a wrong free-tier count later.
+
+
+3. THINGS THAT CHANGE FAST (re-verify every cycle)
+----------------------------------------------------------------------
+- GOOGLE: Model families get renamed/replaced aggressively (2.0 -> 2.5
+  -> 3.x -> Gemini 4 Carbon/Neon/Hydrogen/Argon, all within 2026).
+  Re-check aistudio.google.com/docs/choosing-a-model every cycle — it's
+  the single best source for "what's current + what's free."
+- Z.AI / AGNES AI: No discovery endpoint, so literally re-read their
+  pricing/docs pages each cycle and manually sync the META dict.
+- OPENROUTER: Self-updating by design (dynamic fetch) — nothing to do
+  here except maybe re-verify the RPM/RPD numbers (20 RPM / 50-1000 RPD)
+  haven't changed on OpenRouter's own docs.
+- GROQ: Most stable of the five. Still worth a quick check for newly
+  added open-weight models (e.g. Llama 4 Scout/Maverick appeared
+  without fanfare).
+
+
+4. HOW TO RUN AN UPGRADE CYCLE (checklist)
+----------------------------------------------------------------------
+[ ] 1. Web-search "<provider> free tier models <current month/year>"
+       for each of the 5 providers.
+[ ] 2. For Google specifically, fetch aistudio.google.com/docs/
+       choosing-a-model directly — it's kept current and states
+       free-vs-paid explicitly per model.
+[ ] 3. For Z.AI/Agnes AI, fetch their docs/pricing pages directly and
+       diff against the current META dict in the script.
+[ ] 4. For any NEW provider's test_<name>() function, research its
+       error-code docs BEFORE writing the 429 handling (see Section 2).
+[ ] 5. Update META dicts with new/renamed/removed models. Do NOT
+       remove the live-test logic — meta changes are annotations only.
+[ ] 6. Run `python -m py_compile list_models_v5.py` before running it
+       for real — catches syntax errors from edits without spending
+       API calls.
+[ ] 7. Run the script end-to-end. Expect ~3 minutes for a full pass
+       (Google alone tests ~50 models with network round-trips).
+[ ] 8. Spot-check anything that looks surprising (a "paid" model
+       suddenly showing FREE, or vice versa) against that provider's
+       docs before trusting it — could be a real change, or could be
+       a new flavor of the 429-ambiguity bug in Section 2.
+[ ] 9. Confirm models_report.txt / models_report.json were written
+       and the free-only counts look sane (not 0, not suspiciously
+       much higher than last cycle).
+
+
+5. WINDOWS-SPECIFIC GOTCHAS
+----------------------------------------------------------------------
+- Windows terminals default to cp1252 encoding, which cannot print the
+  emoji used for status icons (✅❌⚠️). The script forces UTF-8 via
+  sys.stdout.reconfigure(encoding="utf-8") near the top — keep this if
+  you rewrite the header, or every print() with an emoji will crash.
+- If you redirect script output to a file with PowerShell `>`, it may
+  use UTF-16 encoding and look garbled when read back — read the saved
+  models_report.txt/.json files instead of the redirected console log
+  for anything you need to parse or trust.
+
+
+6. OUTPUT PHILOSOPHY (current as of this version)
+----------------------------------------------------------------------
+The script tests EVERY model (including paid/unknown ones) for
+accuracy, but only PRINTS and SAVES confirmed-FREE models. This was a
+deliberate simplification — if a future ask wants paid/unknown models
+shown again, that's a small revert to print_summary() and save_report()
+(the full test loop already computes those statuses, they're just
+filtered out of the output, not discarded during the test).
+
+
+7. KEY API ENDPOINTS & DOCS (bookmark these)
+----------------------------------------------------------------------
+Groq:       https://console.groq.com/docs/rate-limits
+            https://console.groq.com/settings/limits (your own limits)
+Google:     https://aistudio.google.com/docs/choosing-a-model
+            https://aistudio.google.com/rate-limit (your own limits)
+            https://ai.google.dev/gemini-api/docs/deprecations
+            https://ai.google.dev/gemini-api/docs/generate-content/api-errors
+OpenRouter: https://openrouter.ai/models?q=:free
+Agnes AI:   https://agnes-ai.com/doc/overview
+Z.AI:       https://docs.z.ai
+            https://docs.z.ai/api-reference/api-code (error codes)
+
+======================================================================
+END OF GUIDE
+======================================================================
